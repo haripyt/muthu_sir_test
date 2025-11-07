@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dynamic Quiz App (Permanent Save)</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #f7f9fc;
+        text-align: center;
+        margin: 0;
+        padding: 20px;
+    }
+    h1 {
+        color: #333;
+    }
+    .container {
+        max-width: 600px;
+        background: white;
+        margin: 20px auto;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 0 10px #ccc;
+    }
+    button {
+        background-color: #007bff;
+        color: white;
+        padding: 10px 15px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        margin-top: 10px;
+    }
+    button:hover {
+        background-color: #0056b3;
+    }
+    .option {
+        display: block;
+        background: #f2f2f2;
+        margin: 10px;
+        padding: 10px;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+    .option:hover {
+        background-color: #d9e9ff;
+    }
+    .hidden {
+        display: none;
+    }
+</style>
+</head>
+<body>
+
+<div class="container" id="homePage">
+    <h1>Welcome to Dynamic Quiz</h1>
+    <button onclick="showAddQuestion()">➕ Add Question</button>
+    <button onclick="startQuiz()">🎯 Take Test</button>
+</div>
+
+<div class="container hidden" id="addQuestionPage">
+    <h2>Add New Question</h2>
+    <input type="text" id="questionInput" placeholder="Enter question" style="width:100%;padding:10px;"><br><br>
+    <div id="optionsContainer">
+        <input type="text" placeholder="Option 1" class="optionInput" style="width:100%;padding:10px;"><br>
+        <input type="text" placeholder="Option 2" class="optionInput" style="width:100%;padding:10px;"><br>
+        <input type="text" placeholder="Option 3" class="optionInput" style="width:100%;padding:10px;"><br>
+        <input type="text" placeholder="Option 4" class="optionInput" style="width:100%;padding:10px;"><br>
+    </div>
+    <input type="number" id="correctOption" placeholder="Enter correct option number (1-4)" style="width:100%;padding:10px;"><br><br>
+    <button onclick="saveQuestion()">Save Question</button>
+    <button onclick="goHome()">Back</button>
+</div>
+
+<div class="container hidden" id="quizPage">
+    <h2 id="quizQuestion"></h2>
+    <div id="quizOptions"></div>
+    <button id="nextBtn" onclick="nextQuestion()">Next</button>
+</div>
+
+<div class="container hidden" id="resultPage">
+    <h2>Quiz Result</h2>
+    <p id="scoreText"></p>
+    <div id="wrongQuestions"></div>
+    <button onclick="goHome()">Go Home</button>
+</div>
+
+<script>
+// ✅ Load questions from localStorage (persistent)
+let storedQuestions = localStorage.getItem("questions");
+let questions;
+
+if (storedQuestions) {
+    questions = JSON.parse(storedQuestions);
+} else {
+    // default questions (only once)
+    questions = [
+        {question: "What is 2 + 2?", options: ["1", "2", "4", "5"], correct: 2},
+        {question: "Capital of India?", options: ["Chennai", "Delhi", "Mumbai", "Kolkata"], correct: 1},
+    ];
+    localStorage.setItem("questions", JSON.stringify(questions));
+}
+
+let currentQuestionIndex = 0;
+let score = 0;
+let wrong = [];
+
+function showAddQuestion() {
+    document.getElementById("homePage").classList.add("hidden");
+    document.getElementById("addQuestionPage").classList.remove("hidden");
+}
+
+function goHome() {
+    document.getElementById("addQuestionPage").classList.add("hidden");
+    document.getElementById("quizPage").classList.add("hidden");
+    document.getElementById("resultPage").classList.add("hidden");
+    document.getElementById("homePage").classList.remove("hidden");
+}
+
+function saveQuestion() {
+    const question = document.getElementById("questionInput").value.trim();
+    const optionInputs = document.querySelectorAll(".optionInput");
+    const options = Array.from(optionInputs).map(o => o.value.trim());
+    const correct = parseInt(document.getElementById("correctOption").value) - 1;
+
+    if (!question || options.some(o => !o) || isNaN(correct) || correct < 0 || correct > 3) {
+        alert("Please fill all fields correctly!");
+        return;
+    }
+
+    // ✅ Push new question and save permanently
+    questions.push({question, options, correct});
+    localStorage.setItem("questions", JSON.stringify(questions));
+
+    alert("✅ Question added successfully and saved permanently!");
+    document.getElementById("questionInput").value = "";
+    optionInputs.forEach(o => o.value = "");
+    document.getElementById("correctOption").value = "";
+    goHome();
+}
+
+function startQuiz() {
+    questions = shuffle([...questions]);
+    score = 0;
+    wrong = [];
+    currentQuestionIndex = 0;
+    document.getElementById("homePage").classList.add("hidden");
+    document.getElementById("quizPage").classList.remove("hidden");
+    showQuestion();
+}
+
+function showQuestion() {
+    const q = questions[currentQuestionIndex];
+    document.getElementById("quizQuestion").innerText = q.question;
+    const quizOptions = document.getElementById("quizOptions");
+    quizOptions.innerHTML = "";
+    q.options.forEach((opt, index) => {
+        const btn = document.createElement("div");
+        btn.classList.add("option");
+        btn.innerText = opt;
+        btn.onclick = () => selectOption(index);
+        quizOptions.appendChild(btn);
+    });
+}
+
+function selectOption(index) {
+    const q = questions[currentQuestionIndex];
+    if (index === q.correct) {
+        score++;
+    } else {
+        wrong.push({question: q.question, correctAns: q.options[q.correct], yourAns: q.options[index]});
+    }
+    nextQuestion();
+}
+
+function nextQuestion() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < questions.length) {
+        showQuestion();
+    } else {
+        showResult();
+    }
+}
+
+function showResult() {
+    document.getElementById("quizPage").classList.add("hidden");
+    document.getElementById("resultPage").classList.remove("hidden");
+    document.getElementById("scoreText").innerText = 
+        You got ${score} correct and ${questions.length - score} wrong out of ${questions.length};
+
+    let wrongHTML = "";
+    if (wrong.length > 0) {
+        wrongHTML += "<h3>Wrong Answers:</h3>";
+        wrong.forEach(w => {
+            wrongHTML += <p><b>Q:</b> ${w.question}<br><b>Your Ans:</b> ${w.yourAns}<br><b>Correct:</b> ${w.correctAns}</p><hr>;
+        });
+    } else {
+        wrongHTML = "<p>Perfect Score! 🎉</p>";
+    }
+    document.getElementById("wrongQuestions").innerHTML = wrongHTML;
+}
+
+function shuffle(array) {
+    return array.sort(() => Math.random() - 0.5);
+}
+</script>
+
+</body>
+</html>
